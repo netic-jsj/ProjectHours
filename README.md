@@ -10,7 +10,7 @@ A time tracker in one HTML page, with Jira worklog logging that works like
 ```bash
 ./install.sh            # runs server.py in the background, now and at every login
 ./install.sh uninstall  # stops it again (your data stays)
-```¶
+```
 
 Then open http://127.0.0.1:8765 and make it an app:
 
