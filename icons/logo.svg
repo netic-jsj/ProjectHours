@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 340" role="img" aria-labelledby="t d">
+  <title id="t">Project Hours</title>
+  <desc id="d">Brings the fun back to time registration</desc>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=Sora:wght@700&amp;family=IBM+Plex+Sans:ital,wght@0,500;1,600&amp;display=swap");
+    .word { font-family: "Sora", "Segoe UI", system-ui, -apple-system, sans-serif; font-weight: 700; font-size: 92px; letter-spacing: -2.5px; }
+    .tag  { font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 500; font-size: 35px; fill: #5b6878; }
+    .fun  { font-style: italic; font-weight: 600; fill: #c8501a; }
+  </style>
+
+  <!-- Mark: a stopwatch that is happy to see you -->
+  <g>
+    <rect x="40" y="50" width="260" height="260" rx="62" fill="#c8501a"/>
+    <!-- crown and side button -->
+    <rect x="152" y="78" width="36" height="26" rx="8" fill="#fff"/>
+    <rect x="236" y="104" width="30" height="20" rx="7" fill="#fff" transform="rotate(45 251 114)"/>
+    <!-- dial -->
+    <circle cx="170" cy="200" r="84" fill="none" stroke="#fff" stroke-width="18"/>
+    <!-- face -->
+    <circle cx="142" cy="184" r="11" fill="#fff"/>
+    <path d="M190 186 q10 -14 20 0" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
+    <path d="M128 214 Q170 256 212 214" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round"/>
+    <!-- confetti bursting out of the corner -->
+    <rect x="296" y="56" width="22" height="11" rx="3" fill="#f5b700" transform="rotate(-30 307 61)"/>
+    <circle cx="330" cy="104" r="8" fill="#2bb3a3"/>
+    <rect x="262" y="22" width="20" height="10" rx="3" fill="#e5487a" transform="rotate(35 272 27)"/>
+    <circle cx="318" cy="22" r="6" fill="#2bb3a3"/>
+    <rect x="336" y="140" width="18" height="9" rx="3" fill="#e5487a" transform="rotate(-55 345 144)"/>
+    <path d="M226 36 l6 -12 M352 70 l12 -4" stroke="#16202b" stroke-width="5" stroke-linecap="round"/>
+  </g>
+
+  <!-- Wordmark -->
+  <text class="word" x="388" y="190"><tspan fill="#16202b">Project</tspan><tspan fill="#c8501a" dx="22">Hours</tspan></text>
+  <text class="tag" x="392" y="256">Brings the <tspan class="fun">fun</tspan> back to time registration</text>
+</svg>

@@ -1,0 +1,1414 @@
+<title>Project Hours</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a working timesheet. Left rail = live timer + projects; right = the selected day's log and its ISO week. */
+:root {
+  --bg: #eceff3;
+  --surface: #ffffff;
+  --sunk: #f4f6f8;
+  --ink: #16202b;
+  --muted: #5b6878;
+  --line: #d6dce3;
+  --accent: #c8501a;
+  --accent-soft: #fbe9df;
+  --on-accent: #ffffff;
+  --danger: #b42318;
+  --font-display: "Sora", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --r: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1318; --surface: #161d25; --sunk: #1c242d; --ink: #e5eaef; --muted: #93a0ae;
+    --line: #2a3440; --accent: #ff8b52; --accent-soft: #3a2418; --on-accent: #1a0d06; --danger: #ff7a6e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1318; --surface: #161d25; --sunk: #1c242d; --ink: #e5eaef; --muted: #93a0ae;
+  --line: #2a3440; --accent: #ff8b52; --accent-soft: #3a2418; --on-accent: #1a0d06; --danger: #ff7a6e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 40px;
+}
+.wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 20px; }
+h1, h2 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.mono, .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* header */
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; justify-content: space-between; }
+.brand { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.brand .sub { color: var(--muted); font-size: 0.9rem; }
+.chip { font-family: var(--font-mono); font-size: 0.75rem; padding: 2px 8px; border: 1px solid var(--line); border-radius: 99px; color: var(--muted); }
+.top-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.status { font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.status[data-kind="ok"]::before { background: #2f9e6e; }
+.status[data-kind="warn"]::before { background: var(--accent); }
+button.jsum { background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: 4px 10px; color: var(--ink); }
+button.jsum:hover { border-color: var(--muted); }
+button.jsum[data-kind="warn"] { border-color: var(--accent); }
+
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 7px 12px; border-radius: 8px; font-size: 0.88rem; font-weight: 500; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { filter: brightness(1.05); }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn.ghost:hover { color: var(--ink); border-color: var(--line); }
+.btn.danger { color: var(--danger); }
+.btn.sm { padding: 4px 9px; font-size: 0.8rem; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 820px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.col { display: grid; gap: 20px; min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+/* running timer, shown at the top of Projects */
+.run { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 10px; padding: 12px; margin: 0 -6px; border: 1px solid var(--accent); border-radius: var(--r); background: linear-gradient(180deg, var(--accent-soft), var(--surface) 85%); }
+.run[hidden] { display: none; }
+.run-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.run .what { display: flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; flex: 1; }
+.run .what span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run .clock { font-family: var(--font-mono); font-size: 1.6rem; font-weight: 500; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.run .since { color: var(--muted); font-size: 0.85rem; display: flex; align-items: center; gap: 6px; }
+.run .since input[type="time"] { padding: 2px 6px; font-family: var(--font-mono); font-size: 0.85rem; background: var(--surface); }
+.timer-row { display: flex; gap: 8px; }
+.timer-row input { flex: 1; min-width: 0; background: var(--surface); }
+.pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); flex: none; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+
+input[type="text"], input[type="date"], input[type="time"], select {
+  background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-width: 0;
+}
+input::placeholder { color: var(--muted); opacity: 0.8; }
+
+/* projects */
+.plist { display: grid; gap: 2px; margin: 0 -8px; }
+.prow { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; }
+.prow:hover { background: var(--sunk); }
+.prow.running { background: var(--accent-soft); }
+.prow .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.prow .tot { font-family: var(--font-mono); font-size: 0.82rem; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.prow .tot b { color: var(--ink); font-weight: 500; }
+.dot { width: 12px; height: 12px; border-radius: 3px; flex: none; border: 0; padding: 0; }
+button.dot { cursor: pointer; }
+.prow.edit { grid-template-columns: 14px minmax(0, 1fr) auto; }
+.prow.edit input { width: 100%; }
+.addp { display: flex; gap: 8px; }
+.addp input { flex: 1; }
+.empty { color: var(--muted); font-size: 0.9rem; display: grid; gap: 10px; }
+.suggest { display: flex; gap: 6px; flex-wrap: wrap; }
+.archived-h { font-size: 0.78rem; color: var(--muted); padding: 6px 8px 0; }
+.prow { grid-template-columns: 14px minmax(0, 1fr) auto auto auto; }
+.prow.recent { grid-template-columns: 14px minmax(0, 1fr) auto auto auto; }
+.pin { background: none; border: 0; padding: 2px 4px; font-size: 1rem; line-height: 1; color: var(--line); border-radius: 6px; }
+.pin:hover { color: var(--muted); }
+.pin.on { color: var(--accent); }
+.recent-t { background: none; border: 0; text-align: left; padding: 8px 8px 2px; font-size: 0.8rem; font-weight: 500; color: var(--muted); }
+.recent-t:hover { color: var(--ink); }
+
+/* day */
+.daynav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.daynav .label { font-family: var(--font-display); font-weight: 600; font-size: 1.1rem; margin-right: 6px; }
+.daytotal { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.daytotal .big { font-family: var(--font-mono); font-size: 2rem; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1; }
+.daytotal .dec { color: var(--muted); font-family: var(--font-mono); font-size: 0.9rem; }
+.stack { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--sunk); }
+.stack span { height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.85rem; }
+.legend div { display: flex; align-items: center; gap: 6px; }
+.legend .num { color: var(--muted); font-size: 0.8rem; }
+
+.log { display: grid; border-top: 1px solid var(--line); }
+.entry { display: grid; grid-template-columns: 104px 12px minmax(0, 1fr) auto auto 76px; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
+.entry .when { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.entry .desc { min-width: 0; }
+.entry .desc b { font-weight: 600; }
+.entry .desc small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.entry .dur { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.entry.live .dur { color: var(--accent); }
+.entry.group .desc { text-align: left; background: none; border: 0; padding: 0; cursor: pointer; }
+.entry.group .desc small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entry.group .desc:hover b { text-decoration: underline; text-decoration-color: var(--muted); }
+.entry.group.open { border-bottom-color: transparent; }
+.entry.child { padding-left: 14px; background: var(--sunk); border-bottom-color: var(--surface); font-size: 0.86rem; }
+.entry.child .desc { overflow-wrap: anywhere; }
+button.when { background: none; border: 0; padding: 0; text-align: left; text-decoration: underline dotted; text-decoration-color: var(--line); text-underline-offset: 3px; }
+button.when:hover { color: var(--ink); text-decoration-color: var(--muted); }
+.entry-edit { display: grid; grid-template-columns: minmax(0, 1.4fr) 112px 112px 88px; gap: 10px; padding: 12px; margin: 8px 0; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r); }
+.entry-edit .f { display: grid; gap: 4px; font-size: 0.75rem; font-weight: 500; color: var(--muted); min-width: 0; }
+.entry-edit .f input, .entry-edit .f select { width: 100%; color: var(--ink); background: var(--surface); font-size: 0.9rem; }
+.entry-edit .f input[type="time"], .entry-edit .f .mono { font-family: var(--font-mono); }
+.entry-edit .note, .entry-edit .acts, .entry-edit .msg { grid-column: 1 / -1; }
+.entry-edit .acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.entry-edit .acts .sp { flex: 1; }
+.entry-edit .msg { font-size: 0.82rem; color: var(--muted); min-height: 1em; }
+.entry-edit .msg.bad { color: var(--danger); }
+@media (max-width: 560px) { .entry-edit { grid-template-columns: 1fr 1fr; } .entry-edit .proj { grid-column: 1 / -1; } }
+@media (max-width: 520px) {
+  .entry { grid-template-columns: 12px minmax(0, 1fr) auto auto 76px; }
+  .entry .when { grid-column: 2 / -1; grid-row: 2; }
+}
+.manual { display: grid; grid-template-columns: minmax(0, 1.2fr) 110px minmax(0, 2fr) auto; gap: 8px; align-items: center; }
+@media (max-width: 620px) { .manual { grid-template-columns: minmax(0, 1fr) 110px; } .manual .note { grid-column: 1 / -1; } .manual .btn { grid-column: 1 / -1; } }
+.err { color: var(--danger); font-size: 0.82rem; min-height: 1em; }
+
+/* week */
+.chart-wrap { overflow-x: auto; }
+svg.week { width: 100%; min-width: 420px; height: auto; display: block; }
+svg.week .grid-l { stroke: var(--line); stroke-width: 1; }
+svg.week .axis-t { fill: var(--muted); font-family: var(--font-mono); font-size: 11px; }
+svg.week .day-t { fill: var(--muted); font-family: var(--font-body); font-size: 12px; }
+svg.week .day-t.sel { fill: var(--ink); font-weight: 600; }
+svg.week .tot-t { fill: var(--ink); font-family: var(--font-mono); font-size: 11px; }
+svg.week .hit { fill: transparent; cursor: pointer; }
+svg.week .hit:hover { fill: var(--sunk); }
+svg.week .selbg { fill: var(--sunk); }
+svg.week rect:not(.hit), svg.week text, svg.week line { pointer-events: none; }
+.wk-sum { display: grid; gap: 4px; }
+.wk-row { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; font-size: 0.88rem; }
+.wk-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-row .num { color: var(--muted); font-size: 0.82rem; text-align: right; }
+.wk-row .num.h { color: var(--ink); }
+/* jira */
+.keychip { display: block; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 400; color: var(--muted); text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
+a.keychip:hover { color: var(--accent); text-decoration: underline; }
+.prow.edit { grid-template-columns: 14px minmax(0, 1fr) auto auto; }
+.prow.edit input.key { width: 110px; font-family: var(--font-mono); font-size: 0.82rem; }
+.jres { display: grid; gap: 2px; margin: -6px -8px 0; max-height: 300px; overflow-y: auto; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.jres[hidden] { display: none; }
+.jres button { text-align: left; background: none; border: 0; padding: 7px 8px; border-radius: 8px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; align-items: baseline; }
+.jres button:hover, .jres button:focus-visible { background: var(--sunk); }
+.jres .k { font-family: var(--font-mono); font-size: 0.8rem; color: var(--accent); white-space: nowrap; }
+.jres .s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jres .m { grid-column: 2; font-size: 0.75rem; color: var(--muted); }
+.jres .info { color: var(--muted); font-size: 0.82rem; padding: 4px 8px; }
+.jtools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.jtools label { font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.jtools input { width: 3.2em; padding: 3px 6px; font-family: var(--font-mono); text-align: right; }
+.jlist { display: grid; border-top: 1px solid var(--line); }
+.jrow { display: grid; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.jhead { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; font-size: 0.9rem; }
+.jhead .t { min-width: 0; }
+.jhead .t a, .jhead .t b { font-family: var(--font-mono); font-weight: 500; color: var(--ink); }
+.jhead .t small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jhead .dur { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.jstate { font-size: 0.75rem; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.jstate.ok { color: #2f9e6e; border-color: currentColor; }
+.jstate.todo { color: var(--accent); border-color: currentColor; }
+.jstate.bad { color: var(--danger); border-color: currentColor; }
+.jform { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 10px; padding: 12px; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r); }
+.jform .wide, .jform .acts, .jform .msg, .jform .had { grid-column: 1 / -1; }
+.jform .acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.jform .msg { font-size: 0.82rem; color: var(--muted); min-height: 1em; }
+.jform .msg.bad { color: var(--danger); }
+.jform .had { font-size: 0.82rem; color: var(--muted); }
+.jform .pick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+@media (max-width: 560px) { .jform .pick { grid-template-columns: minmax(0, 1fr); } }
+.entry-edit .f, .jform .f { display: grid; gap: 4px; font-size: 0.75rem; font-weight: 500; color: var(--muted); min-width: 0; }
+.jform .f input, .jform .f select { width: 100%; color: var(--ink); background: var(--surface); font-size: 0.9rem; }
+.jform .f input[type="time"] { font-family: var(--font-mono); }
+.jnote { font-size: 0.85rem; color: var(--muted); }
+.jform input.need { border-color: var(--accent); }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 0.88rem; z-index: 20; }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>Project Hours</h1>
+      <span class="sub" id="todayLabel"></span>
+      <span class="chip" id="weekChip"></span>
+    </div>
+    <div class="top-actions">
+      <span class="status" id="status">Loading your data…</span>
+      <span class="status" id="jiraStatus" hidden></span>
+      <button class="btn sm" id="jiraReconnect" type="button" hidden>Reconnect</button>
+      <button class="status jsum" id="jiraToday" type="button" hidden></button>
+      <button class="status jsum" id="jiraWeek" type="button" hidden></button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Projects</h2>
+          <button class="btn ghost sm" id="manageBtn" type="button">Manage</button>
+        </div>
+        <div class="run" id="timer" hidden aria-live="polite">
+          <div class="run-top">
+            <div class="what" id="timerWhat"></div>
+            <div class="clock" id="clock">0:00:00</div>
+          </div>
+          <label class="since" id="timerSince" title="Change when this timer started">Started <input type="time" id="timerStart" aria-label="Timer start time"></label>
+          <div class="timer-row">
+            <input type="text" id="timerNote" placeholder="What are you working on?" maxlength="200" aria-label="Note for the running timer">
+            <button class="btn primary" id="stopBtn" type="button">Stop</button>
+          </div>
+        </div>
+        <div class="plist" id="plist"></div>
+        <form class="addp" id="addProject">
+          <input type="text" id="newProject" placeholder="New project name" maxlength="60" aria-label="New project name" autocomplete="off">
+          <button class="btn" type="submit">Add</button>
+        </form>
+        <div class="jres" id="jres" hidden></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="panel">
+        <div class="panel-head">
+          <div class="daynav">
+            <span class="label" id="dayLabel"></span>
+            <button class="btn sm" id="prevDay" type="button" aria-label="Previous day">‹</button>
+            <button class="btn sm" id="nextDay" type="button" aria-label="Next day">›</button>
+            <input type="date" id="dayPick" aria-label="Pick a day">
+            <button class="btn ghost sm" id="todayBtn" type="button">Today</button>
+          </div>
+        </div>
+        <div class="daytotal"><span class="big" id="dayTotal">0:00</span><span class="dec" id="dayDec">0.00 h</span></div>
+        <div class="stack" id="dayStack"></div>
+        <div class="legend" id="dayLegend"></div>
+        <div class="log" id="dayLog"></div>
+        <form class="manual" id="manualForm">
+          <select id="mProject" aria-label="Project"></select>
+          <input type="text" id="mDur" placeholder="1:30 or 1.5" aria-label="Duration" inputmode="decimal">
+          <input type="text" id="mNote" class="note" placeholder="Note (optional)" maxlength="200" aria-label="Note">
+          <button class="btn" type="submit">Add time</button>
+        </form>
+        <div class="err" id="mErr"></div>
+      </section>
+
+      <section class="panel" id="jiraPanel" hidden>
+        <div class="panel-head">
+          <h2 id="jiraTitle">Jira</h2>
+          <div class="jtools">
+            <label title="Worklogs shorter than this are rounded up">Min. <input type="text" id="minMin" inputmode="numeric" aria-label="Minimum minutes per worklog"> min</label>
+            <button class="btn sm" id="jiraCheck" type="button">Check Jira</button>
+          </div>
+        </div>
+        <div id="jiraBody"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2 id="weekTitle">This week</h2><span class="chip" id="weekTotal"></span></div>
+        <div class="chart-wrap"><svg class="week" id="weekChart" viewBox="0 0 640 230" role="img" aria-label="Hours per day this week"></svg></div>
+        <div class="wk-sum" id="weekSum"></div>
+      </section>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+const PALETTE = ["#4a7fd0", "#1f9d8f", "#8a63d2", "#d1497b", "#7a9a2e", "#d39a12", "#2fa3d6", "#6b7d93"];
+const LS_KEY = "project-hours-v1";
+const $ = (id) => document.getElementById(id);
+
+let mode = "loading"; // loading | remote (claude.ai) | server (server.py) | local (browser only)
+let stateRef = null, daysCol = null, downloads = null;
+let state = normState(null);
+let days = {};
+let viewDate = keyOf(new Date());
+let showRecent = false;
+const openGroups = new Set();  // "day:projectId" of project lines opened in the day log
+function setView(k) { viewDate = k; renderProjects(); renderDay(); renderWeek(); }
+let manage = false;
+let pendingDelete = null, pendingTimer = null;
+let editing = null; // draft of the entry being edited: { k, id, projectId, start, end, dur, note, err }
+let readOnly = false;
+
+// server.py mode
+let serverRev = 0, saveTimer = null, saveQueued = false;
+// Jira (only through server.py)
+const KEY_RE = /^[A-Za-z][A-Za-z0-9_]*-[1-9]\d*$/;
+const MAX_COMMENT = 50;
+const jira = { base: "", me: null, err: "", connecting: false };
+let customProjects = [];           // "customProjects" in ~/.project-hours/config.json
+let jday = null;                   // { k, rows: { KEY: { remote, err, draft, busy, msg, bad } }, loading, err, checked }
+let bcProjects = null;             // [{ id, name }]
+const bcActs = {};                 // project id -> [{ id, name }]
+let searchSeq = 0, searchTimer = null, searchResults = null;
+
+/* ---------- dates & formatting ---------- */
+function keyOf(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function parseKey(k) { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); }
+function addDays(k, n) { const d = parseKey(k); d.setDate(d.getDate() + n); return keyOf(d); }
+function weekStart(k) { const d = parseKey(k); const wd = d.getDay() || 7; d.setDate(d.getDate() - wd + 1); return keyOf(d); }
+function isoWeek(k) {
+  const d = parseKey(k); const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const wd = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - wd);
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return Math.ceil(((t - y0) / 864e5 + 1) / 7);
+}
+const fmtHM = (m) => { m = Math.round(m); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };
+const fmtDec = (m) => (m / 60).toFixed(2);
+const fmtClock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 3600) + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); };
+const fmtTime = (ms) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const dayName = (k, opts) => parseKey(k).toLocaleDateString(undefined, opts);
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const hhmm = (ms) => { const d = new Date(ms); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+function atTime(k, v) { const [hh, mm] = v.split(":").map(Number); const d = parseKey(k); d.setHours(hh, mm, 0, 0); return d.getTime(); }
+const validHM = (v) => /^\d{2}:\d{2}$/.test(v || "");
+
+function parseDuration(s) {
+  s = String(s).trim().toLowerCase().replace(",", ".");
+  if (!s) return null;
+  let m;
+  if ((m = s.match(/^(\d+):(\d{1,2})$/))) return +m[1] * 60 + +m[2];
+  if ((m = s.match(/^(\d+(?:\.\d+)?)\s*h(?:\s*(\d+)\s*m?)?$/))) return Math.round(+m[1] * 60 + (+m[2] || 0));
+  if ((m = s.match(/^(\d+)\s*m(?:in)?$/))) return +m[1];
+  if ((m = s.match(/^\d+(?:\.\d+)?$/))) return Math.round(parseFloat(s) * 60);
+  return null;
+}
+
+/* ---------- dom helpers ---------- */
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "style") el.style.cssText = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) { if (c == null || c === false) continue; el.append(c instanceof Node ? c : document.createTextNode(String(c))); }
+  return el;
+}
+function s(tag, attrs, text) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+  if (text != null) el.textContent = text;
+  return el;
+}
+let toastT;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2400); }
+function setStatus(text, kind) { const el = $("status"); el.textContent = text; el.dataset.kind = kind || ""; }
+
+/* ---------- data access ---------- */
+const project = (id) => state.projects.find((p) => p.id === id);
+const colorOf = (id) => project(id)?.color || PALETTE[7];
+const nameOf = (id) => project(id)?.name || "Deleted project";
+const entriesOn = (k) => days[k]?.entries || [];
+function runningMinutesOn(k, pid) {
+  const r = state.running;
+  if (!r || keyOf(new Date(r.start)) !== k || (pid && r.projectId !== pid)) return 0;
+  return (Date.now() - r.start) / 60000;
+}
+function minutesOn(k, pid) {
+  let t = 0;
+  for (const e of entriesOn(k)) if (!pid || e.projectId === pid) t += e.minutes;
+  return t + runningMinutesOn(k, pid);
+}
+function minutesWeek(k, pid) { const ws = weekStart(k); let t = 0; for (let i = 0; i < 7; i++) t += minutesOn(addDays(ws, i), pid); return t; }
+
+function normPmw(x) {
+  return x && typeof x.project === "string" && typeof x.activity === "string" && x.project && x.activity
+    ? { project: x.project, projectName: String(x.projectName || ""), activity: x.activity, activityName: String(x.activityName || "") } : null;
+}
+function normState(d) {
+  const mm = Number(d?.settings?.minMinutes);
+  return {
+    projects: Array.isArray(d?.projects) ? d.projects.filter((p) => p && typeof p.id === "string").map((p) => ({
+      id: p.id, name: String(p.name || "Untitled").slice(0, 60), color: PALETTE.includes(p.color) ? p.color : PALETTE[0], archived: !!p.archived,
+      jira: p.jira && KEY_RE.test(p.jira.key || "") ? { key: String(p.jira.key).toUpperCase(), summary: String(p.jira.summary || "").slice(0, 300) } : null,
+      pmw: normPmw(p.pmw),
+      pinned: !!p.pinned,
+      pickedOn: /^\d{4}-\d{2}-\d{2}$/.test(p.pickedOn || "") ? p.pickedOn : null,
+    })) : [],
+    running: d?.running && typeof d.running.start === "number" && typeof d.running.projectId === "string"
+      ? { projectId: d.running.projectId, start: d.running.start, note: String(d.running.note || "") } : null,
+    settings: { minMinutes: Number.isFinite(mm) ? Math.min(60, Math.max(0, Math.round(mm))) : 5 },
+  };
+}
+function applyData(raw) {
+  state = normState(raw?.state);
+  days = {};
+  for (const [k, d] of Object.entries(raw?.days || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k)) days[k] = normDay({ ...d, date: k });
+}
+function normDay(d) {
+  return {
+    date: String(d.date),
+    entries: Array.isArray(d.entries) ? d.entries.filter((e) => e && typeof e.minutes === "number").map((e) => ({
+      id: String(e.id || newId()), projectId: String(e.projectId || ""), minutes: Math.max(0, e.minutes),
+      start: typeof e.start === "number" ? e.start : null, end: typeof e.end === "number" ? e.end : null,
+      at: typeof e.at === "number" ? e.at : (e.start || 0), note: String(e.note || ""),
+    })) : [],
+  };
+}
+
+const queues = {};
+function serial(key, fn) { const p = (queues[key] || Promise.resolve()).then(fn, fn); queues[key] = p.catch(() => {}); return p; }
+function onWriteError(e) {
+  const code = e?.code;
+  if (code === "invalid_argument") { readOnly = true; setStatus("View-only: changes can't be saved", "warn"); }
+  else if (code === "quota_exceeded") toast("Storage is full. Export your data and remove old entries.");
+  else toast("Couldn't save that change. Check your connection and try again.");
+}
+function saveLocal() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify({ state, days })); } catch (e) {}
+}
+/* server.py: the whole dataset lives in one JSON file; `rev` stops two tabs overwriting each other */
+async function api(path, opts = {}) {
+  const init = { method: opts.method || "GET", headers: { "X-Project-Hours": "1" }, keepalive: !!opts.keepalive };
+  if (opts.body !== undefined) { init.headers["Content-Type"] = "application/json"; init.body = JSON.stringify(opts.body); }
+  let res;
+  try { res = await fetch(path, init); } catch (e) { const err = new Error("Can't reach server.py. Is it still running?"); err.status = 0; throw err; }
+  let body = null;
+  try { body = await res.json(); } catch (e) {}
+  if (!res.ok) { const err = new Error(body?.error || "Request failed (" + res.status + ")"); err.status = res.status; throw err; }
+  return body;
+}
+function serverSnapshot() {
+  const d = {};
+  for (const [k, v] of Object.entries(days)) if (v.entries.length) d[k] = { date: k, entries: v.entries };
+  return JSON.parse(JSON.stringify({ state, days: d }));
+}
+function scheduleServerSave() { saveQueued = true; clearTimeout(saveTimer); saveTimer = setTimeout(saveServer, 300); }
+function saveServer() {
+  clearTimeout(saveTimer); saveTimer = null;
+  return serial("server", async () => {
+    if (!saveQueued) return;
+    saveQueued = false;
+    try {
+      const r = await api("/api/data", { method: "PUT", body: { rev: serverRev, data: serverSnapshot() } });
+      serverRev = r.rev; setStatus("Saved on this computer", "ok");
+    } catch (e) {
+      if (e.status === 409) { await loadServer().catch(() => {}); render(); toast("Another tab changed your data, so this one reloaded. Check your last change."); }
+      else { saveQueued = true; setStatus(e.status === 0 ? "Not saved: server.py isn't running" : "Not saved: " + e.message, "warn"); }
+    }
+  });
+}
+async function loadServer() {
+  const doc = await api("/api/data");
+  serverRev = doc.rev || 0;
+  applyData(doc.data);
+}
+function persistState() {
+  if (mode === "server") { scheduleServerSave(); return; }
+  if (mode === "remote") { const body = JSON.parse(JSON.stringify(state)); serial("state", () => stateRef.set(body)).catch(onWriteError); }
+  else saveLocal();
+}
+function persistDay(k) {
+  if (mode === "server") { scheduleServerSave(); return; }
+  if (mode === "remote") {
+    const entries = JSON.parse(JSON.stringify(entriesOn(k)));
+    const ref = daysCol.doc(k);
+    serial("d" + k, () => (entries.length ? ref.set({ date: k, entries }) : ref.delete())).catch(onWriteError);
+  } else saveLocal();
+}
+
+/* ---------- actions ---------- */
+function addProject(name, link) {
+  name = name.trim().slice(0, 60);
+  if (!name) return null;
+  const used = state.projects.filter((p) => !p.archived).map((p) => p.color);
+  const color = PALETTE.find((c) => !used.includes(c)) || PALETTE[state.projects.length % PALETTE.length];
+  const p = { id: newId(), name, color, archived: false, jira: link || null, pmw: null, pinned: false, pickedOn: viewDate };
+  state.projects.push(p);
+  persistState(); render();
+  return p;
+}
+const labelOf = (p) => (p.jira && !p.name.toUpperCase().includes(p.jira.key) ? p.jira.key + " · " : "") + p.name;
+function jiraLink(key, cls) {
+  return jira.base ? h("a", { class: cls, href: jira.base + "/browse/" + encodeURIComponent(key), target: "_blank", rel: "noopener" }, key) : h("span", { class: cls }, key);
+}
+function stopTimer(silent) {
+  const r = state.running; if (!r) return;
+  const end = Date.now();
+  const minutes = Math.max(1, Math.round((end - r.start) / 60000));
+  const k = keyOf(new Date(r.start));
+  days[k] = days[k] || { date: k, entries: [] };
+  days[k].entries = [...days[k].entries, { id: newId(), projectId: r.projectId, minutes, start: r.start, end, at: r.start, note: r.note || "" }];
+  state.running = null;
+  persistDay(k); persistState();
+  if (!silent) toast("Logged " + fmtHM(minutes) + " on " + nameOf(r.projectId));
+}
+function startTimer(pid) {
+  if (state.running?.projectId === pid) return;
+  if (state.running) stopTimer(true);
+  state.running = { projectId: pid, start: Date.now(), note: "" };
+  persistState(); render();
+}
+function deleteEntry(k, id) {
+  days[k].entries = days[k].entries.filter((e) => e.id !== id);
+  if (editing?.id === id) editing = null;
+  persistDay(k); render();
+}
+
+/* ---------- editing entries ---------- */
+function openEdit(k, e) {
+  editing = { k, id: e.id, projectId: e.projectId, start: e.start ? hhmm(e.start) : "", end: e.end ? hhmm(e.end) : "",
+    dur: fmtHM(e.minutes), note: e.note || "", err: "" };
+  pendingDelete = null; renderDay();
+  $("edStart")?.focus();
+}
+function closeEdit() { editing = null; pendingDelete = null; renderDay(); }
+// Keep start, end and duration consistent while typing (no re-render, so focus stays put).
+function syncEdit(changed) {
+  const d = editing; if (!d) return;
+  if (changed === "dur" && validHM(d.start)) {
+    const m = parseDuration(d.dur);
+    if (m > 0) { d.end = hhmm(atTime(d.k, d.start) + m * 60000); $("edEnd").value = d.end; }
+  } else if (changed !== "dur" && validHM(d.start) && validHM(d.end)) {
+    let span = atTime(d.k, d.end) - atTime(d.k, d.start); if (span <= 0) span += 864e5;
+    d.dur = fmtHM(span / 60000); $("edDur").value = d.dur;
+  }
+  const msg = $("edMsg");
+  if (msg) { msg.className = "msg"; msg.textContent = validHM(d.start) && validHM(d.end) && d.end <= d.start ? "Ends the next day" : ""; }
+}
+function saveEdit() {
+  const d = editing; if (!d) return;
+  const e = entriesOn(d.k).find((x) => x.id === d.id);
+  if (!e) { closeEdit(); return; }
+  const fail = (msg) => { d.err = msg; const m = $("edMsg"); if (m) { m.className = "msg bad"; m.textContent = msg; } };
+  let start = null, end = null, minutes;
+  if (d.start || d.end) {
+    if (!validHM(d.start) || !validHM(d.end)) return fail("Fill in both start and end, or clear both to log a plain duration.");
+    // Keep the original seconds if a time wasn't touched.
+    start = e.start && hhmm(e.start) === d.start ? e.start : atTime(d.k, d.start);
+    end = e.end && hhmm(e.end) === d.end ? e.end : atTime(d.k, d.end);
+    if (end <= start) end = atTime(addDays(d.k, 1), d.end);
+    minutes = Math.max(1, Math.round((end - start) / 60000));
+    if (minutes > 24 * 60) return fail("An entry can't be longer than 24 hours.");
+  } else {
+    minutes = parseDuration(d.dur);
+    if (!minutes || minutes <= 0 || minutes > 24 * 60) return fail("Enter a duration like 1:30, 1.5, 90m or 2h.");
+  }
+  days[d.k].entries = days[d.k].entries.map((x) => x.id === d.id
+    ? { ...x, projectId: d.projectId, start, end, minutes, at: start ?? x.at, note: d.note.trim().slice(0, 200) } : x);
+  editing = null;
+  persistDay(d.k); render();
+  toast("Entry updated");
+}
+function editorRow(d) {
+  const field = (cls, label, input) => h("label", { class: "f " + cls }, h("span", {}, label), input);
+  const set = (key) => (ev) => { d[key] = ev.target.value; syncEdit(key); };
+  const opts = state.projects.filter((p) => !p.archived || p.id === d.projectId);
+  if (!project(d.projectId)) opts.push({ id: d.projectId, name: "Deleted project" });
+  const sel = h("select", { id: "edProject", onchange: set("projectId") }, opts.map((p) => h("option", { value: p.id }, p.jira ? labelOf(p) : p.name)));
+  sel.value = d.projectId;
+  const confirming = pendingDelete === d.id;
+  const form = h("form", { class: "entry-edit", "aria-label": "Edit entry",
+      onsubmit: (ev) => { ev.preventDefault(); saveEdit(); },
+      onkeydown: (ev) => { if (ev.key === "Escape") { ev.preventDefault(); closeEdit(); } } },
+    field("proj", "Project", sel),
+    field("", "Started", h("input", { type: "time", id: "edStart", value: d.start, oninput: set("start") })),
+    field("", "Stopped", h("input", { type: "time", id: "edEnd", value: d.end, oninput: set("end") })),
+    field("", "Duration", h("input", { type: "text", id: "edDur", class: "mono", value: d.dur, inputmode: "decimal", oninput: set("dur") })),
+    field("note", "Note", h("input", { type: "text", id: "edNote", value: d.note, maxlength: "200", oninput: set("note") })),
+    h("div", { class: "msg" + (d.err ? " bad" : ""), id: "edMsg", "aria-live": "polite" }, d.err),
+    h("div", { class: "acts" },
+      h("button", { class: "btn sm " + (confirming ? "danger" : "ghost"), type: "button",
+        onclick: () => {
+          if (confirming) { pendingDelete = null; deleteEntry(d.k, d.id); return; }
+          pendingDelete = d.id; clearTimeout(pendingTimer);
+          pendingTimer = setTimeout(() => { pendingDelete = null; renderDay(); }, 3500); renderDay();
+        } }, confirming ? "Confirm delete" : "Delete"),
+      h("span", { class: "sp" }),
+      h("button", { class: "btn sm", type: "button", onclick: closeEdit }, "Cancel"),
+      h("button", { class: "btn sm primary", type: "submit" }, "Save")));
+  return form;
+}
+function commitTimerStart() {
+  const r = state.running, inp = $("timerStart");
+  if (!r) return;
+  const v = inp.value;
+  if (readOnly || !validHM(v) || v === hhmm(r.start)) { inp.value = hhmm(r.start); return; }
+  const today = keyOf(new Date());
+  let t = atTime(today, v), yesterday = false;
+  if (t > Date.now()) { t = atTime(addDays(today, -1), v); yesterday = true; }
+  state.running.start = t;
+  persistState(); render();
+  toast("Timer now started " + (yesterday ? "yesterday " : "") + "at " + fmtTime(t));
+}
+
+/* ---------- render ---------- */
+function render() {
+  renderHeader(); renderTimer(); renderProjects(); renderDay(); renderWeek();
+}
+function renderHeader() {
+  const today = keyOf(new Date());
+  $("todayLabel").textContent = dayName(today, { weekday: "long", day: "numeric", month: "long" });
+  $("weekChip").textContent = "Week " + isoWeek(today);
+}
+let shownRunStart = null;
+function renderTimer() {
+  const r = state.running;
+  $("timer").hidden = !r;
+  const what = $("timerWhat"); what.replaceChildren();
+  if (r) {
+    what.append(h("i", { class: "pulse", "aria-hidden": "true" }), h("span", {}, nameOf(r.projectId)));
+    $("timerNote").placeholder = project(r.projectId)?.jira ? "Work description for Jira" : "What are you working on?";
+    $("timerStart").disabled = readOnly;
+    if (document.activeElement !== $("timerStart")) $("timerStart").value = hhmm(r.start);
+    if (shownRunStart !== r.start || document.activeElement !== $("timerNote")) $("timerNote").value = r.note || "";
+    shownRunStart = r.start;
+  } else {
+    shownRunStart = null;
+  }
+  tick();
+}
+function tick() {
+  const r = state.running;
+  $("clock").textContent = r ? fmtClock(Date.now() - r.start) : "0:00:00";
+}
+// Which projects the list shows for a day: pinned ones, the running one, ones with time that day, ones picked for it.
+const onDay = (p, k) => p.pickedOn === k || state.running?.projectId === p.id || entriesOn(k).some((e) => e.projectId === p.id);
+function recentProjects(k, shown) {
+  const seen = new Set();
+  for (let i = 1; i <= 7; i++) for (const e of entriesOn(addDays(k, -i))) seen.add(e.projectId);
+  return state.projects.filter((p) => !p.archived && seen.has(p.id) && !shown.has(p.id));
+}
+function pickProject(p) {
+  if (p.archived) p.archived = false;
+  p.pickedOn = viewDate;
+  persistState(); render();
+}
+function renderProjects() {
+  const list = $("plist"); list.replaceChildren();
+  const today = viewDate;
+  const active = state.projects.filter((p) => !p.archived);
+  const archived = state.projects.filter((p) => p.archived);
+  $("manageBtn").textContent = manage ? "Done" : "Manage";
+  $("manageBtn").hidden = !state.projects.length;
+
+  $("newProject").placeholder = mode === "server" && jira.me ? "New project, or search Jira" : "New project name";
+  if (mode === "loading") { list.append(h("div", { class: "empty" }, "Loading your projects…")); return; }
+  if (!active.length && !manage) {
+    list.append(h("div", { class: "empty" },
+      h("div", {}, mode === "server" && jira.me
+        ? "Type an issue key or search words below to add a Jira issue as a project. Plain names work too."
+        : "Add the projects you want to track. Each one gets a Start button and its own colour in the charts."),
+      h("div", { class: "suggest" }, ["Client work", "Internal", "Meetings", "Learning"].map((n) =>
+        h("button", { class: "btn sm", type: "button", onclick: () => addProject(n) }, "+ " + n))),
+      customProjects.length ? h("div", {}, "Your shortcuts from config.json are under Manage.") : null
+    ));
+  }
+  const row = (p) => {
+    if (manage) {
+      return h("div", { class: "prow edit" },
+        h("button", { class: "dot", type: "button", style: "background:" + p.color, title: "Change colour", "aria-label": "Change colour of " + p.name,
+          onclick: () => { p.color = PALETTE[(PALETTE.indexOf(p.color) + 1) % PALETTE.length]; persistState(); render(); } }),
+        h("input", { type: "text", value: p.name, maxlength: "60", "aria-label": "Project name", id: "pn-" + p.id,
+          onchange: (e) => { const v = e.target.value.trim(); if (v) { p.name = v.slice(0, 60); persistState(); render(); } else e.target.value = p.name; } }),
+        mode === "server" ? h("input", { type: "text", class: "key", value: p.jira?.key || "", placeholder: "Jira key", id: "pk-" + p.id,
+          "aria-label": "Jira issue for " + p.name, title: p.jira?.summary || "Link this project to a Jira issue",
+          onchange: (e) => linkProject(p, e.target) }) : null,
+        h("button", { class: "btn sm", type: "button", onclick: () => { p.archived = !p.archived; if (p.archived && state.running?.projectId === p.id) stopTimer(); persistState(); render(); } },
+          p.archived ? "Restore" : "Archive"));
+    }
+    const isRun = state.running?.projectId === p.id;
+    const tip = p.name + (p.jira ? "\n" + p.jira.key + (p.jira.summary && p.jira.summary !== p.name ? " " + p.jira.summary : "") : "");
+    return h("div", { class: "prow" + (isRun ? " running" : "") },
+      h("span", { class: "dot", style: "background:" + p.color }),
+      h("span", { class: "name", title: tip }, p.name,
+        !p.jira ? null : p.name.toUpperCase() === p.jira.key ? (p.jira.summary ? h("small", { class: "keychip" }, p.jira.summary) : null) : jiraLink(p.jira.key, "keychip")),
+      h("span", { class: "tot" }, h("b", {}, fmtHM(minutesOn(today, p.id))), today === keyOf(new Date()) ? " today" : " day", h("br"), fmtHM(minutesWeek(today, p.id)) + " wk"),
+      h("button", { class: "pin" + (p.pinned ? " on" : ""), type: "button", "aria-pressed": p.pinned ? "true" : "false",
+        title: p.pinned ? "Pinned: shown every day. Click to unpin." : "Pin to show this project every day",
+        "aria-label": (p.pinned ? "Unpin " : "Pin ") + p.name,
+        onclick: () => { p.pinned = !p.pinned; if (!p.pinned) p.pickedOn = viewDate; persistState(); renderProjects(); } }, p.pinned ? "★" : "☆"),
+      isRun
+        ? h("button", { class: "btn sm primary", type: "button", onclick: () => { stopTimer(); render(); } }, "Stop")
+        : h("button", { class: "btn sm", type: "button", disabled: readOnly, onclick: () => startTimer(p.id) }, "Start"));
+  };
+  if (manage) active.forEach((p) => list.append(row(p)));
+  else if (active.length) {
+    const pinned = active.filter((p) => p.pinned);
+    const day = active.filter((p) => !p.pinned && onDay(p, today));
+    const head = (t) => list.append(h("div", { class: "archived-h" }, t));
+    if (pinned.length && day.length) head("Pinned");
+    pinned.forEach((p) => list.append(row(p)));
+    if (pinned.length && day.length) head(today === keyOf(new Date()) ? "Today" : dayName(today, { weekday: "long", day: "numeric", month: "short" }));
+    day.forEach((p) => list.append(row(p)));
+    if (!pinned.length && !day.length) list.append(h("div", { class: "empty", style: "padding:4px 8px" }, "Nothing on this day yet. Find a project or Jira issue below, or pin the ones you use every day with ☆."));
+    const shown = new Set([...pinned, ...day].map((p) => p.id));
+    const recent = recentProjects(today, shown);
+    if (recent.length) {
+      list.append(h("button", { class: "recent-t", type: "button", "aria-expanded": showRecent ? "true" : "false",
+        onclick: () => { showRecent = !showRecent; renderProjects(); } }, (showRecent ? "▾ " : "▸ ") + "Recent (" + recent.length + ")"));
+      if (showRecent) recent.forEach((p) => list.append(h("div", { class: "prow recent" },
+        h("span", { class: "dot", style: "background:" + p.color }),
+        h("span", { class: "name", title: p.name }, p.name, p.jira && p.name.toUpperCase() !== p.jira.key ? h("small", { class: "keychip" }, p.jira.key) : null),
+        h("span", { class: "tot" }, fmtHM(minutesWeek(today, p.id)) + " wk"),
+        h("button", { class: "btn sm ghost", type: "button", title: "Show it on this day", onclick: () => pickProject(p) }, "Add"),
+        h("button", { class: "btn sm", type: "button", disabled: readOnly, onclick: () => { p.pickedOn = viewDate; startTimer(p.id); } }, "Start"))));
+    }
+    const hidden = active.length - shown.size - recent.length;
+    if (hidden > 0) list.append(h("div", { class: "archived-h" }, hidden + " more: type in the field below to find them"));
+  }
+  if (manage && archived.length) { list.append(h("div", { class: "archived-h" }, "Archived")); archived.forEach((p) => list.append(row(p))); }
+  const missing = customProjects.filter((c) => !state.projects.some((p) => p.name.toLowerCase() === c.name.toLowerCase()));
+  if (manage && missing.length) {
+    list.append(h("div", { class: "archived-h" }, "Shortcuts from ~/.project-hours/config.json"));
+    list.append(h("div", { class: "suggest", style: "padding:4px 8px" }, missing.map((c) =>
+      h("button", { class: "btn sm", type: "button", title: c.key, onclick: () => addProject(c.name, { key: c.key, summary: "" }) }, "+ " + c.name))));
+  }
+}
+async function linkProject(p, input) {
+  const v = input.value.trim().toUpperCase();
+  if (!v) { p.jira = null; persistState(); render(); return; }
+  if (!KEY_RE.test(v)) { toast("That isn't an issue key, like PROJ-12345."); input.value = p.jira?.key || ""; return; }
+  try {
+    const it = await api("/api/jira/issue?key=" + encodeURIComponent(v));
+    p.jira = { key: it.key, summary: it.summary }; p.pmw = null;
+    persistState(); render(); toast(p.name + " → " + it.key + " " + it.summary);
+  } catch (e) { toast(jiraFail(e)); input.value = p.jira?.key || ""; }
+}
+
+/* ---------- jira: search when adding a project ---------- */
+function jiraFail(e) {
+  if (e.status === 401) { jira.me = null; jira.err = e.message; renderJiraStatus(); }
+  return e.message;
+}
+function onProjectInput() {
+  const q = $("newProject").value.trim();
+  if (!jira.me) { searchResults = q ? { q, items: [], loading: false, err: "", local: true } : null; renderSearch(); return; }
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => runSearch(q), q ? 300 : 0);
+}
+async function runSearch(q) {
+  const seq = ++searchSeq;
+  searchResults = { q, items: searchResults?.items || [], loading: true, err: "" }; renderSearch();
+  let next;
+  try { const r = await api("/api/jira/search?q=" + encodeURIComponent(q)); next = { q, items: r.issues || [], loading: false, err: "" }; }
+  catch (e) { next = { q, items: [], loading: false, err: jiraFail(e) }; }
+  if (seq !== searchSeq) return;
+  searchResults = next; renderSearch();
+}
+function lastUsed(pid) {
+  const k = Object.keys(days).filter((d) => days[d].entries.some((e) => e.projectId === pid)).sort().pop();
+  return k ? dayName(k, { day: "numeric", month: "short" }) : null;
+}
+function closeSearch() { searchSeq++; clearTimeout(searchTimer); searchResults = null; renderSearch(); }
+function renderSearch() {
+  const box = $("jres"); box.replaceChildren(); box.hidden = !searchResults;
+  if (!searchResults) return;
+  const r = searchResults, info = (t) => h("div", { class: "info" }, t);
+  const ql = r.q.toLowerCase();
+  const mine = ql ? state.projects.filter((p) => (p.name + " " + (p.jira?.key || "") + " " + (p.jira?.summary || "")).toLowerCase().includes(ql)).slice(0, 8) : [];
+  if (mine.length) box.append(info("Your projects"));
+  for (const p of mine) box.append(h("button", { type: "button", onmousedown: (e) => e.preventDefault(),
+      onclick: () => { pickProject(p); $("newProject").value = ""; closeSearch(); toast(p.name + " added to " + (viewDate === keyOf(new Date()) ? "today" : dayName(viewDate, { weekday: "long" }))); } },
+    h("span", { class: "k" }, p.jira?.key || "·"), h("span", { class: "s" }, p.name),
+    h("span", { class: "m" }, p.archived ? "archived" : p.pinned ? "pinned" : (lastUsed(p.id) ? "last used " + lastUsed(p.id) : "not used yet"))));
+  const mineKeys = new Set(mine.map((p) => p.jira?.key).filter(Boolean));
+  const items = r.items.filter((it) => !mineKeys.has(it.key));
+  if (mine.length && items.length) box.append(info("Jira"));
+  if (!r.q && items.length) box.append(info("Recently viewed in Jira"));
+  for (const it of items) {
+    box.append(h("button", { type: "button", onmousedown: (e) => e.preventDefault(), onclick: () => addJiraProject(it),
+      onkeydown: (e) => {
+        if (e.key === "ArrowDown") { e.preventDefault(); e.target.nextElementSibling?.focus(); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); (e.target.previousElementSibling?.tagName === "BUTTON" ? e.target.previousElementSibling : $("newProject")).focus(); }
+        else if (e.key === "Escape") { $("newProject").focus(); closeSearch(); }
+      } },
+      h("span", { class: "k" }, it.key), h("span", { class: "s" }, it.summary),
+      h("span", { class: "m" }, [it.project, it.status].filter(Boolean).join(" · "))));
+  }
+  if (r.loading) box.append(info("Searching Jira…"));
+  else if (r.err) box.append(info(r.err));
+  else if (r.local) { if (!mine.length) box.hidden = true; }
+  else if (!r.items.length) box.append(info(r.q ? "No Jira issues match. Press Add to make a plain project with this name." : "Type an issue key or some words from the summary."));
+}
+function addJiraProject(it) {
+  const ex = state.projects.find((p) => p.jira?.key === it.key);
+  if (ex) { pickProject(ex); toast(ex.name + " added to this day"); }
+  else addProject(it.summary || it.key, { key: it.key, summary: it.summary || "" });
+  $("newProject").value = ""; closeSearch(); render();
+}
+function renderDay(noJira) {
+  const k = viewDate, today = keyOf(new Date());
+  $("dayLabel").textContent = k === today ? "Today" : dayName(k, { weekday: "long", day: "numeric", month: "short" });
+  $("dayPick").value = k;
+  $("todayBtn").hidden = k === today;
+  const total = minutesOn(k);
+  $("dayTotal").textContent = fmtHM(total);
+  $("dayDec").textContent = fmtDec(total) + " h";
+
+  const byP = {};
+  for (const e of entriesOn(k)) byP[e.projectId] = (byP[e.projectId] || 0) + e.minutes;
+  if (state.running && keyOf(new Date(state.running.start)) === k) byP[state.running.projectId] = (byP[state.running.projectId] || 0) + runningMinutesOn(k);
+  const parts = Object.entries(byP).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]);
+  $("dayStack").replaceChildren(...parts.map(([pid, m]) => h("span", { style: "background:" + colorOf(pid) + ";width:" + (m / total * 100) + "%", title: nameOf(pid) })));
+  $("dayLegend").replaceChildren(...parts.map(([pid, m]) => h("div", {}, h("span", { class: "dot", style: "background:" + colorOf(pid) }), nameOf(pid), h("span", { class: "num" }, fmtHM(m) + " · " + Math.round(m / total * 100) + "%"))));
+
+  const log = $("dayLog");
+  const focusId = log.contains(document.activeElement) ? document.activeElement.id : null;
+  if (editing && editing.k !== k) editing = null;
+  log.replaceChildren();
+  const list = [...entriesOn(k)].sort((a, b) => (a.at || 0) - (b.at || 0));
+  if (state.running && keyOf(new Date(state.running.start)) === k) {
+    const r = state.running;
+    list.push({ id: "__live", projectId: r.projectId, start: r.start, end: null, minutes: runningMinutesOn(k), note: r.note, live: true });
+  }
+  if (!list.length) {
+    log.append(h("div", { class: "empty", style: "padding:14px 0" }, k === today
+      ? "Nothing logged yet today. Start a timer, or add time below."
+      : "Nothing logged on this day. Add time below if you forgot to track it."));
+  }
+  const entryRow = (e, child) => {
+    if (!e.live && editing?.id === e.id) return editorRow(editing);
+    const nextDay = e.end && keyOf(new Date(e.end)) !== k ? " +1d" : "";
+    const when = e.live ? fmtTime(e.start) + "–now" : e.start ? fmtTime(e.start) + "–" + fmtTime(e.end) + nextDay : "add times";
+    const edit = e.live ? () => { $("timerStart").focus(); try { $("timerStart").showPicker?.(); } catch (err) {} } : () => openEdit(k, e);
+    const label = e.live ? "Change when the running timer started" : "Edit start and stop times";
+    return h("div", { class: "entry" + (e.live ? " live" : "") + (child ? " child" : "") },
+      h("button", { class: "when", type: "button", disabled: readOnly, title: label, onclick: edit }, when),
+      h("span", { class: "dot", style: "background:" + colorOf(e.projectId) }),
+      child
+        ? h("span", { class: "desc" }, e.note ? e.note : h("small", {}, e.live ? "Running" : "No note"))
+        : h("span", { class: "desc" }, h("b", {}, nameOf(e.projectId)), e.note ? h("small", {}, e.note) : null),
+      h("span", { class: "dur" }, fmtHM(e.minutes)),
+      h("button", { class: "btn sm ghost", type: "button", disabled: readOnly, "aria-label": label, onclick: edit }, "Edit"),
+      e.live ? h("span") : (() => {
+        const confirming = pendingDelete === e.id;
+        return h("button", { class: "btn sm " + (confirming ? "danger" : "ghost"), type: "button", disabled: readOnly,
+          "aria-label": confirming ? "Confirm deleting this entry" : "Delete this entry",
+          onclick: () => {
+            if (confirming) { pendingDelete = null; deleteEntry(k, e.id); toast("Entry deleted"); return; }
+            pendingDelete = e.id; clearTimeout(pendingTimer);
+            pendingTimer = setTimeout(() => { pendingDelete = null; renderDay(); }, 3500); renderDay();
+          } }, confirming ? "Confirm" : "Delete");
+      })());
+  };
+  // One line per project; a project with several entries folds them under a summary line.
+  const groups = [];
+  for (const e of list) { let g = groups.find((x) => x.pid === e.projectId); if (!g) groups.push(g = { pid: e.projectId, entries: [] }); g.entries.push(e); }
+  for (const g of groups) {
+    if (g.entries.length === 1) { log.append(entryRow(g.entries[0], false)); continue; }
+    const gid = k + ":" + g.pid;
+    const open = openGroups.has(gid) || g.entries.some((e) => editing?.id === e.id || pendingDelete === e.id);
+    const total = g.entries.reduce((a, e) => a + e.minutes, 0);
+    const live = g.entries.some((e) => e.live);
+    const first = g.entries.find((e) => e.start), last = [...g.entries].reverse().find((e) => e.start || e.live);
+    const span = first ? fmtTime(first.start) + "–" + (last.live ? "now" : fmtTime(last.end || last.start)) : "";
+    const notes = [...new Set(g.entries.map((e) => (e.note || "").trim()).filter(Boolean))].join(" · ");
+    const toggle = () => { open ? openGroups.delete(gid) : openGroups.add(gid); renderDay(true); };
+    log.append(h("div", { class: "entry group" + (live ? " live" : "") + (open ? " open" : "") },
+      h("span", { class: "when" }, span),
+      h("span", { class: "dot", style: "background:" + colorOf(g.pid) }),
+      h("button", { class: "desc gtoggle", type: "button", "aria-expanded": open ? "true" : "false", onclick: toggle },
+        h("b", {}, nameOf(g.pid)), h("small", {}, g.entries.length + " entries" + (notes ? " · " + notes : ""))),
+      h("span", { class: "dur" }, fmtHM(total)),
+      h("button", { class: "btn sm ghost", type: "button", onclick: toggle, "aria-label": (open ? "Hide" : "Show") + " the entries for " + nameOf(g.pid) }, open ? "Hide" : "Show"),
+      h("span")));
+    if (open) g.entries.forEach((e) => log.append(entryRow(e, true)));
+  }
+  if (focusId && $(focusId)) $(focusId).focus();
+
+  const sel = $("mProject"), prev = sel.value;
+  const opts = state.projects.filter((p) => !p.archived);
+  sel.replaceChildren(...(opts.length ? opts.map((p) => h("option", { value: p.id }, labelOf(p))) : [h("option", { value: "" }, "Add a project first")]));
+  if (opts.some((p) => p.id === prev)) sel.value = prev;
+  notePlaceholder();
+  if (!noJira) renderJira();
+  renderJiraSummary();
+}
+function renderWeek() {
+  const ws = weekStart(viewDate), svg = $("weekChart");
+  const keys = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
+  $("weekTitle").textContent = "Week " + isoWeek(ws) + " · " + dayName(ws, { day: "numeric", month: "short" }) + " – " + dayName(keys[6], { day: "numeric", month: "short" });
+  const totals = keys.map((k) => minutesOn(k));
+  const wkTotal = totals.reduce((a, b) => a + b, 0);
+  $("weekTotal").textContent = fmtHM(wkTotal) + " h";
+
+  const maxH = Math.max(...totals) / 60;
+  const step = maxH <= 2 ? 0.5 : maxH <= 4 ? 1 : maxH <= 10 ? 2 : 4;
+  const top = Math.max(step * 2, Math.ceil(maxH / step) * step);
+  const L = 40, R = 630, T = 22, B = 196, colW = (R - L) / 7, barW = Math.min(46, colW * 0.56);
+  const y = (hrs) => B - (hrs / top) * (B - T);
+  svg.replaceChildren();
+  const selIdx = keys.indexOf(viewDate);
+  if (selIdx >= 0) svg.append(s("rect", { class: "selbg", x: L + selIdx * colW + 2, y: T - 18, width: colW - 4, height: B - T + 46, rx: 6 }));
+  for (let v = 0; v <= top + 1e-9; v += step) {
+    svg.append(s("line", { class: "grid-l", x1: L, x2: R, y1: y(v), y2: y(v) }));
+    svg.append(s("text", { class: "axis-t", x: L - 8, y: y(v) + 4, "text-anchor": "end" }, (Number.isInteger(v) ? v : v.toFixed(1)) + "h"));
+  }
+  keys.forEach((k, i) => {
+    const cx = L + i * colW + colW / 2;
+    const byP = {};
+    for (const e of entriesOn(k)) byP[e.projectId] = (byP[e.projectId] || 0) + e.minutes;
+    if (state.running && keyOf(new Date(state.running.start)) === k) byP[state.running.projectId] = (byP[state.running.projectId] || 0) + runningMinutesOn(k);
+    let acc = 0;
+    Object.entries(byP).sort((a, b) => a[0].localeCompare(b[0])).forEach(([pid, m]) => {
+      if (m <= 0) return;
+      const y0 = y(acc / 60), y1 = y((acc + m) / 60); acc += m;
+      svg.append(s("rect", { x: cx - barW / 2, y: y1, width: barW, height: Math.max(0.5, y0 - y1 - 1), fill: colorOf(pid), rx: 2 }));
+    });
+    if (acc > 0) svg.append(s("text", { class: "tot-t", x: cx, y: y(acc / 60) - 6, "text-anchor": "middle" }, fmtHM(acc)));
+    svg.append(s("text", { class: "day-t" + (k === viewDate ? " sel" : ""), x: cx, y: B + 18, "text-anchor": "middle" }, dayName(k, { weekday: "short" })));
+    svg.append(s("text", { class: "axis-t", x: cx, y: B + 32, "text-anchor": "middle" }, dayName(k, { day: "numeric" })));
+    const hit = s("rect", { class: "hit", x: L + i * colW + 2, y: T - 18, width: colW - 4, height: B - T + 46, rx: 6, tabindex: "0", role: "button", "aria-label": dayName(k, { weekday: "long", day: "numeric", month: "long" }) + ", " + fmtHM(acc) });
+    hit.addEventListener("click", () => setView(k));
+    hit.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setView(k); } });
+    svg.insertBefore(hit, svg.firstChild.nextSibling);
+  });
+
+  const sum = $("weekSum"); sum.replaceChildren();
+  const rows = state.projects.map((p) => [p.id, minutesWeek(ws, p.id)]).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]);
+  for (const [pid, m] of rows) {
+    sum.append(h("div", { class: "wk-row" }, h("span", { class: "dot", style: "background:" + colorOf(pid) }), h("span", { class: "name" }, nameOf(pid)),
+      h("span", { class: "num h" }, fmtHM(m)), h("span", { class: "num" }, fmtDec(m) + " h")));
+  }
+  if (!rows.length) sum.append(h("div", { class: "empty" }, "No time logged this week yet."));
+}
+
+/* ---------- jira: log the day's work ---------- */
+// Works like `logwork` in jira_worklog_integration: one worklog per issue per day, duration rounded up to the
+// minute (and to the minimum), BC project/activity (PMW) per worklog, a description of at most 50 characters.
+// If Jira already has a different amount from you that day, "Replace" adds the new worklog and then deletes the old ones.
+const jiraFmt = (m) => Math.floor(m / 60) + "h " + (m % 60) + "m";
+const pmwId = (p) => p ? p.project + ":" + p.activity : "";
+const pmwLabel = (p) => p.project + (p.projectName ? " - " + p.projectName : "") + " : " + p.activity + (p.activityName ? " - " + p.activityName : "");
+
+function renderJiraStatus(text) {
+  const el = $("jiraStatus"), btn = $("jiraReconnect");
+  el.hidden = mode !== "server";
+  if (jira.me) { el.textContent = "Jira: " + (jira.me.displayName || jira.me.name); el.dataset.kind = "ok"; el.title = jira.base; }
+  else { el.textContent = text || "Jira: not connected"; el.dataset.kind = text ? "" : "warn"; el.title = jira.err || ""; }
+  btn.hidden = mode !== "server" || !!jira.me || jira.connecting;
+}
+async function connectJira(reconnect) {
+  jira.connecting = true; renderJiraStatus("Connecting to Jira…");
+  try { jira.me = await api(reconnect ? "/api/jira/reconnect" : "/api/jira/me", reconnect ? { method: "POST" } : {}); jira.err = ""; }
+  catch (e) { jira.me = null; jira.err = e.message; }
+  jira.connecting = false;
+  renderJiraStatus(); renderProjects(); renderJira();
+  if (!jira.me && jira.err) toast("Jira: " + jira.err);
+  refreshJiraSummary();
+}
+
+function jiraGroups(k) {
+  const groups = {}, unlinked = {};
+  for (const e of entriesOn(k)) {
+    const p = project(e.projectId);
+    if (!p?.jira) { unlinked[e.projectId] = (unlinked[e.projectId] || 0) + e.minutes; continue; }
+    const g = groups[p.jira.key] ||= { key: p.jira.key, summary: p.jira.summary, exact: 0, notes: [], starts: [], entries: [] };
+    g.entries.push(e);
+    g.exact += e.start && e.end ? (e.end - e.start) / 60000 : e.minutes;
+    const note = (e.note || "").trim();
+    if (note && !g.notes.includes(note)) g.notes.push(note);
+    if (e.start) g.starts.push(e.start);
+  }
+  const list = Object.values(groups);
+  for (const g of list) g.minutes = g.exact > 0 ? Math.max(state.settings.minMinutes, Math.ceil(g.exact - 1e-6)) : 0;
+  list.sort((a, b) => (Math.min(...a.starts, Infinity) - Math.min(...b.starts, Infinity)) || a.key.localeCompare(b.key));
+  return { groups: list, unlinked };
+}
+function ensureJday() {
+  if (!jday || jday.k !== viewDate) jday = { k: viewDate, rows: {}, loading: false, err: "", checked: false };
+  return jday;
+}
+async function checkJira(keys) {
+  const jd = ensureJday();
+  keys = keys || jiraGroups(jd.k).groups.map((g) => g.key);
+  if (!keys.length || !jira.me) { renderJira(); return; }
+  jd.loading = true; jd.err = ""; renderJira();
+  try {
+    const r = await api("/api/jira/day?date=" + jd.k + "&keys=" + encodeURIComponent(keys.join(",")));
+    for (const key of keys) {
+      const row = jd.rows[key] ||= {};
+      Object.assign(row, { remote: r.issues[key] || null, err: r.errors[key] || (r.issues[key] ? "" : "Issue not found"), draft: null, msg: "", bad: false });
+    }
+    jd.checked = true;
+    let changed = false;  // keep project summaries fresh, e.g. for config.py shortcuts added without one
+    for (const p of state.projects) {
+      const rem = p.jira && r.issues[p.jira.key];
+      if (rem?.summary && p.jira.summary !== rem.summary) { p.jira.summary = rem.summary; changed = true; }
+    }
+    if (changed) persistState();
+  } catch (e) { jd.err = jiraFail(e); }
+  jd.loading = false;
+  if (jday === jd) renderJira();
+  refreshJiraSummary();
+}
+function jiraStatusOf(g, row) {
+  if (!row?.remote) return { cls: row?.err ? "bad" : "", text: row?.err ? "Error" : "Not checked" };
+  const had = Math.round(row.remote.mine.reduce((a, w) => a + w.seconds, 0) / 60);
+  if (!row.remote.mine.length) return { kind: "todo", cls: "todo", text: "Not in Jira" };
+  if (had === g.minutes) return { kind: "ok", cls: "ok", text: "Logged" };
+  return { kind: "diff", cls: "bad", text: "Jira has " + jiraFmt(had), had };
+}
+function draftFor(g, row) {
+  if (row.draft) return row.draft;
+  const rem = row.remote, mine = rem.mine;
+  const last = state.projects.find((p) => p.jira?.key === g.key && p.pmw)?.pmw;
+  const pmw = mine.map((w) => w.pmw).find(Boolean) || last || rem.defaultPmw || null;
+  row.draft = { pmw, comment: "", typed: false, time: g.starts.length ? hhmm(Math.min(...g.starts)) : "08:00", picking: !pmw, pickProject: "" };
+  return row.draft;
+}
+// The one text a worklog gets: what you typed, else the entries' notes, else (when replacing) what Jira already has.
+function descFor(g, row, d) {
+  if (d.typed) return d.comment.trim();
+  const notes = g.notes.join(" & ");
+  return notes || [...new Set((row.remote?.mine || []).map((w) => w.comment).filter(Boolean))].join(" & ");
+}
+function draftError(g, row, d) {
+  const c = descFor(g, row, d);
+  if (!c) return "Write the work description before logging.";
+  if (c.length > MAX_COMMENT) return "Jira takes at most " + MAX_COMMENT + " characters and the work description is " + c.length + ". Shorten it.";
+  if (!d.pmw) return "Pick the BC project and activity.";
+  if (!validHM(d.time)) return "Enter a start time like 08:00.";
+  if (g.minutes < 1) return "Nothing to log.";
+  return "";
+}
+async function logRow(g, row, st) {
+  const d = draftFor(g, row), jd = jday;
+  const err = draftError(g, row, d);
+  if (err) { row.msg = err; row.bad = true; renderJira(); return false; }
+  row.busy = true; row.msg = ""; row.bad = false; renderJira();
+  try {
+    const r = await api("/api/jira/worklog", { method: "POST", body: {
+      key: g.key, date: jd.k, time: d.time, minutes: g.minutes, comment: descFor(g, row, d),
+      pmwProject: d.pmw.project, pmwActivity: d.pmw.activity, replace: st.kind === "diff" ? row.remote.mine.map((w) => w.id) : [] } });
+    for (const p of state.projects) if (p.jira?.key === g.key) p.pmw = d.pmw;
+    persistState();
+    toast(r?.error || (st.kind === "diff" ? "Replaced " : "Logged ") + jiraFmt(g.minutes) + " on " + g.key);
+    row.busy = false;
+    if (jday === jd) await checkJira([g.key]);
+    return true;
+  } catch (e) {
+    row.busy = false; row.msg = jiraFail(e); row.bad = true; renderJira();
+    return false;
+  }
+}
+async function loadBcProjects() {
+  if (bcProjects) return;
+  try { bcProjects = (await api("/api/bc/projects")).projects; } catch (e) { toast(jiraFail(e)); }
+  renderJira();
+}
+async function loadBcActs(pid) {
+  if (bcActs[pid]) return;
+  try { bcActs[pid] = (await api("/api/bc/activities?project=" + encodeURIComponent(pid))).activities; } catch (e) { toast(jiraFail(e)); }
+  renderJira();
+}
+function pmwPicker(g, row, d) {
+  const id = g.key;
+  const opts = [];
+  const add = (p, why) => { if (p && !opts.some((o) => pmwId(o.p) === pmwId(p))) opts.push({ p, why }); };
+  add(d.pmw, "");
+  row.remote.mine.forEach((w) => add(w.pmw, "your worklog"));
+  add(state.projects.find((p) => p.jira?.key === g.key && p.pmw)?.pmw, "last used");
+  add(row.remote.defaultPmw, "issue default");
+  row.remote.usedPmw.forEach((p) => add(p, "used on issue"));
+  const sel = h("select", { id: "jp-" + id, onchange: (e) => {
+    if (e.target.value === "__pick") { d.picking = true; loadBcProjects(); }
+    else { d.pmw = opts.find((o) => pmwId(o.p) === e.target.value)?.p || null; d.picking = false; }
+    renderJira();
+  } },
+    !d.pmw ? h("option", { value: "" }, "Choose…") : null,
+    opts.map((o) => h("option", { value: pmwId(o.p) }, pmwLabel(o.p) + (o.why ? "  (" + o.why + ")" : ""))),
+    h("option", { value: "__pick" }, "Another BC project…"));
+  sel.value = d.picking ? "__pick" : pmwId(d.pmw);
+  const out = [h("label", { class: "f wide" }, h("span", {}, "BC project : activity"), sel)];
+  if (d.picking) {
+    if (!bcProjects) loadBcProjects();
+    const listId = "bcl-" + id;
+    const picked = d.pickProject && bcProjects?.find((p) => p.id === d.pickProject);
+    const projInput = h("input", { type: "text", id: "jbp-" + id, list: listId, value: picked ? picked.id + " - " + picked.name : "",
+      placeholder: bcProjects ? "Type to search " + bcProjects.length + " projects" : "Loading projects…",
+      onchange: (e) => {
+        const pid = e.target.value.split(" - ")[0].trim();
+        const hit = bcProjects?.find((p) => p.id.toLowerCase() === pid.toLowerCase());
+        d.pickProject = hit ? hit.id : "";
+        if (hit) loadBcActs(hit.id);
+        renderJira();
+      } });
+    const acts = d.pickProject ? bcActs[d.pickProject] : null;
+    const actSel = h("select", { id: "ja-" + id, disabled: !acts, onchange: (e) => {
+      const a = acts.find((x) => x.id === e.target.value), p = bcProjects.find((x) => x.id === d.pickProject);
+      if (a && p) { d.pmw = { project: p.id, projectName: p.name, activity: a.id, activityName: a.name }; d.picking = false; renderJira(); }
+    } }, h("option", { value: "" }, !d.pickProject ? "Pick a project first" : acts ? "Choose activity…" : "Loading…"),
+      (acts || []).map((a) => h("option", { value: a.id }, a.id + " - " + a.name)));
+    out.push(h("div", { class: "pick wide" },
+      h("label", { class: "f" }, h("span", {}, "BC project"), projInput,
+        h("datalist", { id: listId }, (bcProjects || []).map((p) => h("option", { value: p.id + " - " + p.name })))),
+      h("label", { class: "f" }, h("span", {}, "Activity"), actSel)));
+  }
+  return out;
+}
+function jiraRow(g, jd) {
+  const row = jd.rows[g.key];
+  const st = jiraStatusOf(g, row);
+  const summary = row?.remote?.summary || g.summary;
+  const el = h("div", { class: "jrow" },
+    h("div", { class: "jhead" },
+      h("span", { class: "t" }, jiraLink(g.key), summary ? h("small", { title: summary }, summary) : null),
+      h("span", { class: "dur", title: "Rounded up from " + fmtHM(g.exact) }, jiraFmt(g.minutes)),
+      h("span", { class: "jstate " + st.cls, title: row?.err || "" }, st.text)));
+  if (row?.err && !row.remote) el.append(h("div", { class: "jnote" }, row.err));
+  if (!row?.remote || st.kind === "ok") return el;
+  const d = draftFor(g, row);
+  const msg = row.msg || "";
+  // One work description per worklog. It starts from the entries' notes and follows them until you type in it.
+  const comment = descFor(g, row, d);
+  const counter = h("span", {}, "Work description (" + comment.length + "/" + MAX_COMMENT + ")");
+  const descEl = h("label", { class: "f wide" }, counter,
+    h("input", { type: "text", id: "jc-" + g.key, value: comment, maxlength: "200", placeholder: "What did you do? Needed before logging",
+      class: !comment || comment.length > MAX_COMMENT ? "need" : null,
+      oninput: (ev) => { d.comment = ev.target.value; d.typed = true;
+        const n = ev.target.value.trim().length; counter.textContent = "Work description (" + n + "/" + MAX_COMMENT + ")";
+        ev.target.classList.toggle("need", !n || n > MAX_COMMENT); } }));
+  el.append(h("form", { class: "jform", "aria-label": "Log " + g.key, onsubmit: (e) => { e.preventDefault(); if (!row.busy) logRow(g, row, st); } },
+    st.kind === "diff" ? h("div", { class: "had" }, "In Jira now: " + row.remote.mine.map((w) => jiraFmt(Math.round(w.seconds / 60)) + (w.comment ? " “" + w.comment + "”" : "")).join(", ")
+      + ". Replacing adds one worklog of " + jiraFmt(g.minutes) + " and deletes " + (row.remote.mine.length > 1 ? "those." : "that one.")) : null,
+    pmwPicker(g, row, d),
+    descEl,
+    h("label", { class: "f start" }, h("span", {}, "Start"), h("input", { type: "time", id: "jt-" + g.key, value: d.time, oninput: (e) => { d.time = e.target.value; } })),
+    h("div", { class: "msg" + (row.bad ? " bad" : ""), "aria-live": "polite" }, msg),
+    h("div", { class: "acts" },
+      h("button", { class: "btn sm primary", type: "submit", disabled: row.busy || g.minutes < 1 },
+        row.busy ? "Saving…" : st.kind === "diff" ? "Replace with " + jiraFmt(g.minutes) : "Log " + jiraFmt(g.minutes)))));
+  return el;
+}
+function renderJira() {
+  const panel = $("jiraPanel");
+  panel.hidden = mode !== "server";
+  if (panel.hidden) return;
+  const k = viewDate, jd = ensureJday(), today = keyOf(new Date());
+  $("jiraTitle").textContent = "Jira · " + (k === today ? "today" : dayName(k, { weekday: "short", day: "numeric", month: "short" }));
+  if (document.activeElement !== $("minMin")) $("minMin").value = state.settings.minMinutes;
+  const body = $("jiraBody");
+  const a = document.activeElement, focusId = body.contains(a) ? a.id : null;
+  const sel = focusId && a.selectionStart != null ? [a.selectionStart, a.selectionEnd] : null;
+  body.replaceChildren();
+  const { groups, unlinked } = jiraGroups(k);
+  const btn = $("jiraCheck");
+  btn.disabled = jd.loading || !groups.length || !jira.me;
+  btn.textContent = jd.loading ? "Checking…" : jd.checked ? "Check again" : "Check Jira";
+  if (!jira.me) {
+    body.append(h("div", { class: "empty" }, jira.connecting ? "Connecting to Jira…" : "Not connected to Jira. " + (jira.err || "") + " Use Reconnect at the top once that's fixed."));
+    return;
+  }
+  if (jd.err) body.append(h("div", { class: "err" }, jd.err));
+  const unl = Object.entries(unlinked);
+  if (!groups.length) {
+    body.append(h("div", { class: "empty" }, unl.length
+      ? "None of this day's projects are linked to a Jira issue. Link them under Projects → Manage, or add projects by searching Jira."
+      : "Nothing logged on this day."));
+  } else {
+    if (!jd.checked && !jd.loading) body.append(h("div", { class: "jnote", style: "margin-bottom:8px" }, "Press Check Jira to compare this day with what's already in Jira."));
+    const list = h("div", { class: "jlist" });
+    groups.forEach((g) => list.append(jiraRow(g, jd)));
+    body.append(list);
+    const todo = groups.filter((g) => jiraStatusOf(g, jd.rows[g.key]).kind === "todo");
+    if (todo.length > 1) {
+      body.append(h("div", { class: "jtools", style: "margin-top:10px" },
+        h("button", { class: "btn sm", type: "button", disabled: todo.some((g) => jd.rows[g.key].busy), onclick: async () => {
+          for (const g of todo) { const row = jd.rows[g.key]; if (!draftError(g, row, draftFor(g, row))) await logRow(g, row, { kind: "todo" }); }
+          const left = groups.filter((g) => jiraStatusOf(g, jd.rows[g.key]).kind === "todo").length;
+          if (left) toast(left + " still need a BC activity or description");
+        } }, "Log all that are ready")));
+    }
+  }
+  const r = state.running;
+  if (r && keyOf(new Date(r.start)) === k && project(r.projectId)?.jira) body.append(h("div", { class: "jnote", style: "margin-top:8px" }, "The running timer is left out until you stop it."));
+  if (unl.length) body.append(h("div", { class: "jnote", style: "margin-top:8px" },
+    "Not linked to Jira, log these by hand: " + unl.map(([pid, m]) => nameOf(pid) + " " + fmtHM(m)).join(", ")));
+  if (focusId && $(focusId)) { const el = $(focusId); el.focus(); if (sel) try { el.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
+}
+
+function notePlaceholder() {
+  const p = project($("mProject").value);
+  $("mNote").placeholder = p?.jira ? "Work description for Jira" : "Note (optional)";
+}
+
+/* ---------- jira: is today / this week all in Jira? ---------- */
+const jsum = { at: 0, from: "", seconds: {}, loading: false, err: "" };
+function weekSoFar() {
+  const t = keyOf(new Date()), ws = weekStart(t), out = [];
+  for (let i = 0; i < 7; i++) { const k = addDays(ws, i); if (k > t) break; out.push(k); }
+  return out;
+}
+async function refreshJiraSummary() {
+  if (!jira.me || jsum.loading) return;
+  const ks = weekSoFar(), keys = new Set();
+  for (const k of ks) for (const g of jiraGroups(k).groups) keys.add(g.key);
+  jsum.loading = true; jsum.from = ks[0];
+  try {
+    jsum.seconds = keys.size ? (await api("/api/jira/summary?from=" + ks[0] + "&to=" + ks[ks.length - 1] + "&keys=" + encodeURIComponent([...keys].join(",")))).seconds : {};
+    jsum.at = Date.now(); jsum.err = "";
+  } catch (e) { jsum.err = jiraFail(e); }
+  jsum.loading = false;
+  renderJiraSummary();
+}
+// What's missing in Jira for one day: issues whose Jira time differs from ours, and time on projects not linked to Jira.
+function dayMissing(k) {
+  const { groups, unlinked } = jiraGroups(k);
+  const todo = groups.filter((g) => g.minutes > 0 && Math.round((jsum.seconds[g.key]?.[k] || 0) / 60) !== g.minutes).length;
+  const unl = Object.values(unlinked).filter((m) => m > 0).length;
+  return { todo, unl, bad: todo + unl > 0 };
+}
+function renderJiraSummary() {
+  const a = $("jiraToday"), b = $("jiraWeek");
+  const show = !!jira.me && jsum.at > 0;
+  a.hidden = b.hidden = !show;
+  if (!show) return;
+  const today = keyOf(new Date()), ks = weekSoFar();
+  if (jsum.from !== ks[0]) refreshJiraSummary();  // a new week started
+  const t = dayMissing(today);
+  let todo = 0, unl = 0, first = null;
+  for (const k of ks) { const d = dayMissing(k); todo += d.todo; unl += d.unl; if (d.bad && !first) first = k; }
+  const say = (el, label, x, y, go) => {
+    el.dataset.kind = x + y ? "warn" : "ok";
+    el.textContent = label + ": " + (x + y ? [x ? x + " to log" : "", y ? y + " not linked" : ""].filter(Boolean).join(", ") : "all in Jira");
+    el.title = (jsum.err ? "Couldn't check Jira: " + jsum.err + ". " : "") + "Checked " + fmtTime(jsum.at) + ". Click to " + (x + y ? "go to the first day with something missing" : "see the day") + ".";
+    if (jsum.err) { el.dataset.kind = "warn"; el.textContent = label + ": couldn't check Jira"; }
+    el.onclick = () => { setView(go); $("jiraPanel").scrollIntoView({ behavior: "smooth", block: "start" }); if (x + y) checkJira(); };
+  };
+  say(a, "Today", t.todo, t.unl, today);
+  say(b, "Week " + isoWeek(today), todo, unl, first || today);
+}
+
+/* ---------- events ---------- */
+$("addProject").addEventListener("submit", async (e) => {
+  e.preventDefault(); if (readOnly) return;
+  const v = $("newProject").value.trim();
+  if (mode === "server" && jira.me && KEY_RE.test(v)) {
+    try { addJiraProject(await api("/api/jira/issue?key=" + encodeURIComponent(v))); } catch (err) { toast(jiraFail(err)); }
+    return;
+  }
+  addProject(v); $("newProject").value = ""; closeSearch();
+});
+$("newProject").addEventListener("input", onProjectInput);
+$("mProject").addEventListener("change", notePlaceholder);
+$("newProject").addEventListener("focus", onProjectInput);
+$("newProject").addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeSearch();
+  else if (e.key === "ArrowDown" && searchResults) { e.preventDefault(); $("jres").querySelector("button")?.focus(); }
+});
+$("newProject").addEventListener("blur", () => setTimeout(() => {
+  const a = document.activeElement;
+  if (a !== $("newProject") && !$("jres").contains(a)) closeSearch();
+}, 150));
+$("jres").addEventListener("focusout", () => setTimeout(() => {
+  const a = document.activeElement;
+  if (a !== $("newProject") && !$("jres").contains(a)) closeSearch();
+}, 150));
+$("jiraCheck").addEventListener("click", () => checkJira());
+$("jiraReconnect").addEventListener("click", () => connectJira(true));
+$("minMin").addEventListener("change", (e) => {
+  const n = parseInt(e.target.value, 10);
+  state.settings.minMinutes = Number.isFinite(n) ? Math.min(60, Math.max(0, n)) : state.settings.minMinutes;
+  e.target.value = state.settings.minMinutes;
+  persistState(); renderJira();
+});
+$("manageBtn").addEventListener("click", () => { manage = !manage; renderProjects(); });
+$("stopBtn").addEventListener("click", () => { stopTimer(); render(); });
+$("timerStart").addEventListener("blur", commitTimerStart);
+$("timerStart").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); e.target.blur(); }
+  else if (e.key === "Escape" && state.running) { e.target.value = hhmm(state.running.start); e.target.blur(); }
+});
+$("timerNote").addEventListener("change", (e) => { if (state.running) { state.running.note = e.target.value.slice(0, 200); persistState(); renderDay(); } });
+$("prevDay").addEventListener("click", () => setView(addDays(viewDate, -1)));
+$("nextDay").addEventListener("click", () => setView(addDays(viewDate, 1)));
+$("todayBtn").addEventListener("click", () => setView(keyOf(new Date())));
+$("dayPick").addEventListener("change", (e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) setView(e.target.value); });
+$("manualForm").addEventListener("submit", (e) => {
+  e.preventDefault(); if (readOnly) return;
+  const pid = $("mProject").value, mins = parseDuration($("mDur").value);
+  if (!pid) { $("mErr").textContent = "Add a project first, then log time to it."; return; }
+  if (!mins || mins <= 0 || mins > 24 * 60) { $("mErr").textContent = "Enter a duration like 1:30, 1.5, 90m or 2h."; return; }
+  $("mErr").textContent = "";
+  const k = viewDate;
+  days[k] = days[k] || { date: k, entries: [] };
+  days[k].entries = [...days[k].entries, { id: newId(), projectId: pid, minutes: mins, start: null, end: null, at: Date.now(), note: $("mNote").value.trim().slice(0, 200) }];
+  persistDay(k);
+  $("mDur").value = ""; $("mNote").value = "";
+  toast("Added " + fmtHM(mins) + " to " + nameOf(pid)); render();
+});
+
+setInterval(refreshJiraSummary, 5 * 60000);
+window.addEventListener("focus", () => { if (Date.now() - jsum.at > 60000) refreshJiraSummary(); });
+setInterval(() => {
+  tick();
+  if (state.running && Date.now() % 30000 < 1000) {
+    const a = document.activeElement;
+    if (!editing && (!a || !a.closest("#plist, #manualForm, #timer, #dayLog, #jiraPanel, #addProject, #jres"))) { renderProjects(); renderDay(); renderWeek(); }
+  }
+}, 1000);
+
+/* ---------- boot ---------- */
+async function startServer(health) {
+  mode = "server";
+  jira.base = health.jiraUrl || "";
+  try { await loadServer(); }
+  catch (e) { setStatus("Couldn't load your data: " + e.message, "warn"); readOnly = true; render(); return; }
+  if (!serverRev) {  // first run: bring over anything saved in this browser
+    try { const raw = JSON.parse(localStorage.getItem(LS_KEY) || "null"); if (raw?.state?.projects?.length) { applyData(raw); scheduleServerSave(); toast("Moved the data saved in this browser into the data file"); } } catch (e) {}
+  }
+  setStatus("Saved on this computer", "ok");
+  render();
+  connectJira();
+  api("/api/config/custom-projects").then((r) => { customProjects = r.projects || []; renderProjects(); }).catch(() => {});
+  window.addEventListener("focus", async () => {  // pick up changes made in another tab
+    if (saveQueued) { saveServer(); return; }
+    if (editing) return;
+    try { const doc = await api("/api/data"); if (doc.rev !== serverRev && !saveQueued) { serverRev = doc.rev; applyData(doc.data); render(); } } catch (e) {}
+  });
+  window.addEventListener("pagehide", () => {
+    if (saveQueued) api("/api/data", { method: "PUT", keepalive: true, body: { rev: serverRev, data: serverSnapshot() } }).catch(() => {});
+  });
+}
+function startLocal(note) {
+  mode = "local";
+  try { const raw = JSON.parse(localStorage.getItem(LS_KEY) || "null"); if (raw) applyData(raw); } catch (e) {}
+  setStatus(note || "Saved in this browser only", "warn");
+  render();
+}
+function startRemote(db, uid) {
+  mode = "remote";
+  stateRef = db.doc("data/users/" + uid + "/tracker");
+  daysCol = stateRef.collection("days");
+  let gotState = false, gotDays = false;
+  const timeout = setTimeout(() => setStatus("Can't reach your saved data yet", "warn"), 10000);
+  const settle = () => { if (gotState && gotDays) { clearTimeout(timeout); if (!readOnly) setStatus("Saved to your account", "ok"); } };
+  stateRef.onSnapshot((snap) => {
+    state = normState(snap.exists ? snap.data() : null);
+    if (!snap.metadata.fromCache) { gotState = true; settle(); }
+    render();
+  }, () => { clearTimeout(timeout); setStatus("Lost connection to your data. Reload to reconnect.", "warn"); });
+  daysCol.onSnapshot((snap) => {
+    const next = {};
+    for (const d of snap.docs) { const body = d.data(); if (body && /^\d{4}-\d{2}-\d{2}$/.test(d.id)) next[d.id] = normDay({ ...body, date: d.id }); }
+    days = next;
+    if (!snap.metadata.fromCache) { gotDays = true; settle(); }
+    render();
+  }, () => { clearTimeout(timeout); setStatus("Lost connection to your data. Reload to reconnect.", "warn"); });
+}
+async function boot() {
+  render();
+  if (!window.claude?.use && location.protocol.startsWith("http")) {
+    try { const health = await api("/api/health"); if (health?.ok) { await startServer(health); return; } } catch (e) {}
+  }
+  if (!window.claude?.use) { startLocal(); return; }
+  try {
+    const [db, user, dl] = await Promise.all([claude.use("db"), claude.use("user"), claude.use("downloads")]);
+    downloads = dl;
+    const uid = user ? await user.id() : null;
+    if (db && uid) { startRemote(db, uid); return; }
+    startLocal(db ? "Sign in to save across devices. Saving in this browser for now." : undefined);
+  } catch (e) { startLocal(); }
+}
+boot();
+})();
+</script>
