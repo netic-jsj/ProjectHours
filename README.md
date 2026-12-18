@@ -98,7 +98,8 @@ Settings live in `~/.project-hours/config.json`:
   "customProjects": {
     "Teammøde": "PROJ-1234",
     "Ferie": "PROJ-5678"
-  }
+  },
+  "theme": "auto"
 }
 ```
 
@@ -114,6 +115,13 @@ Settings live in `~/.project-hours/config.json`:
 The server writes the file on first start. If it finds
 `~/jira_worklog_integration/config.py`, it copies `CUSTOM_PROJECTS` and the
 password settings from there, once; after that it doesn't read that folder.
+
+`theme` sets the colour scheme: `"auto"` (the default) follows macOS
+(System Settings → Appearance), `"light"` and `"dark"` fix it. Reload the page
+to apply a change. The theme button in the header (Auto → Light → Dark) writes
+the same setting, so the file and the button always agree. Opened without the
+server, the button saves its choice in that browser instead.
+
 Changes to `jiraPassword` and `customProjects` apply right away (press
 **Reconnect** for a new password); `jiraUrl` and `jiraUser` need a server restart.
 
