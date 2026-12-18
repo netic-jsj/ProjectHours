@@ -5,6 +5,14 @@ A time tracker in one HTML page, with Jira worklog logging that works like
 
 ![Project Hours](images/ProjectHousr1.jpeg)
 
+## Screenshots
+
+| Light | Dark |
+| --- | --- |
+| ![Project Hours in light mode](images/screenshot-light.png) | ![Project Hours in dark mode](images/screenshot-dark.png) |
+
+The button at the top right switches between Auto, Light and Dark (see [Settings](#settings)).
+
 ## Run it
 
 ```bash
