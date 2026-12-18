@@ -80,6 +80,17 @@ def custom_projects(cfg):
     return {str(n): k.strip().upper() for n, k in cp.items() if isinstance(k, str) and KEY_RE.match(k.strip())}
 
 
+THEMES = ("auto", "light", "dark")
+
+
+def config_theme(cfg):
+    """The colour scheme from config.json: auto (follow the OS), light or dark."""
+    theme = cfg.get("theme") or "auto"
+    if theme not in THEMES:
+        raise ConfigError(f'"theme" in {CONFIG_FILE} must be "auto", "light" or "dark".')
+    return theme
+
+
 def write_config(cfg):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     tmp = CONFIG_FILE.with_suffix(".tmp")
@@ -92,7 +103,8 @@ def ensure_config():
     """Create config.json on first start, importing jira_worklog_integration/config.py if it's there."""
     if CONFIG_FILE.exists():
         return None
-    cfg = {"jiraUrl": DEFAULT_JIRA_URL, "jiraUser": DEFAULT_JIRA_USER, "jiraPassword": None, "customProjects": {}}
+    cfg = {"jiraUrl": DEFAULT_JIRA_URL, "jiraUser": DEFAULT_JIRA_USER, "jiraPassword": None, "customProjects": {},
+           "theme": "auto"}
     source = None
     jwi = read_jwi_config()
     if jwi:
@@ -446,7 +458,8 @@ def write_data(doc):
 
 # ---------------------------------------------------------------- HTTP
 
-PAGE_HEAD = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+# {theme} is filled in per request from config.json, so the page is drawn in the right colours at once.
+PAGE_HEAD = ('<!doctype html><html lang="en" data-theme-config="{theme}"{forced}><head><meta charset="utf-8">'
              '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
              '<link rel="manifest" href="/manifest.webmanifest">'
              '<link rel="icon" href="/icon.svg" type="image/svg+xml">'
@@ -553,7 +566,13 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def serve_app(self):
-        self.send_raw((PAGE_HEAD + APP.read_text(encoding="utf-8")).encode(), "text/html; charset=utf-8")
+        try:
+            theme = config_theme(read_config())
+        except ConfigError as err:
+            self.log_error("%s", str(err))
+            theme = "auto"
+        head = PAGE_HEAD.format(theme=theme, forced="" if theme == "auto" else f' data-theme="{theme}"')
+        self.send_raw((head + APP.read_text(encoding="utf-8")).encode(), "text/html; charset=utf-8")
 
 
 def r_health(h, q):
@@ -648,6 +667,24 @@ def r_bc_activities(h, q):
     return 200, {"activities": JIRA.bc_activities(q["project"])}
 
 
+CONFIG_LOCK = threading.Lock()
+
+
+def r_set_theme(h, q):
+    """The theme button: save the new theme in config.json, keeping everything else as it is."""
+    theme = h.body().get("theme")
+    if theme not in THEMES:
+        raise ValueError('theme must be "auto", "light" or "dark"')
+    with CONFIG_LOCK:
+        try:
+            cfg = read_config()
+        except ConfigError as err:  # don't overwrite a file the user is halfway through editing
+            return 409, {"error": str(err)}
+        cfg["theme"] = theme
+        write_config(cfg)
+    return 200, {"theme": theme}
+
+
 def r_custom_projects(h, q):
     try:
         cp = custom_projects(read_config())
@@ -701,6 +738,7 @@ ROUTES = {
     ("GET", "/api/bc/projects"): r_bc_projects,
     ("GET", "/api/bc/activities"): r_bc_activities,
     ("GET", "/api/config/custom-projects"): r_custom_projects,
+    ("PUT", "/api/config/theme"): r_set_theme,
 }
 
 
@@ -718,6 +756,10 @@ def main():
     print(f"  data: {DATA_FILE}")
     print(f"  config: {CONFIG_FILE}" + (f" (imported from {IMPORTED_FROM})" if IMPORTED_FROM else ""))
     print(f"  jira: {JIRA_URL} as {JIRA_USER}")
+    try:
+        print(f"  theme: {config_theme(cfg)}")
+    except ConfigError as err:
+        print(f"  theme: auto ({err})")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

@@ -2,6 +2,11 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>
+/* Apply the saved theme before first paint so the page doesn't flash light.
+   Under server.py the theme comes from config.json and the server has already set it on <html>. */
+if (!document.documentElement.dataset.themeConfig) try { const t = localStorage.getItem("project-hours-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
 <style>
 /* Layout: a working timesheet. Left rail = live timer + projects; right = the selected day's log and its ISO week. */
 :root {
@@ -15,6 +20,8 @@
   --accent-soft: #fbe9df;
   --on-accent: #ffffff;
   --danger: #b42318;
+  --ok: #2f9e6e;
+  color-scheme: light;
   --font-display: "Sora", "Segoe UI", system-ui, sans-serif;
   --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -23,13 +30,13 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0e1318; --surface: #161d25; --sunk: #1c242d; --ink: #e5eaef; --muted: #93a0ae;
-    --line: #2a3440; --accent: #ff8b52; --accent-soft: #3a2418; --on-accent: #1a0d06; --danger: #ff7a6e;
+    --line: #2a3440; --accent: #ff8b52; --accent-soft: #3a2418; --on-accent: #1a0d06; --danger: #ff7a6e; --ok: #4cc08a;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0e1318; --surface: #161d25; --sunk: #1c242d; --ink: #e5eaef; --muted: #93a0ae;
-  --line: #2a3440; --accent: #ff8b52; --accent-soft: #3a2418; --on-accent: #1a0d06; --danger: #ff7a6e;
+  --line: #2a3440; --accent: #ff8b52; --accent-soft: #3a2418; --on-accent: #1a0d06; --danger: #ff7a6e; --ok: #4cc08a;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -55,7 +62,7 @@ button { cursor: pointer; }
 .top-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .status { font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
-.status[data-kind="ok"]::before { background: #2f9e6e; }
+.status[data-kind="ok"]::before { background: var(--ok); }
 .status[data-kind="warn"]::before { background: var(--accent); }
 button.jsum { background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: 4px 10px; color: var(--ink); }
 button.jsum:hover { border-color: var(--muted); }
@@ -69,6 +76,7 @@ button.jsum[data-kind="warn"] { border-color: var(--accent); }
 .btn.ghost:hover { color: var(--ink); border-color: var(--line); }
 .btn.danger { color: var(--danger); }
 .btn.sm { padding: 4px 9px; font-size: 0.8rem; }
+.theme-btn { min-width: 4.6em; }
 
 .grid { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 20px; align-items: start; }
 @media (max-width: 820px) { .grid { grid-template-columns: minmax(0, 1fr); } }
@@ -208,7 +216,7 @@ a.keychip:hover { color: var(--accent); text-decoration: underline; }
 .jhead .t small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jhead .dur { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .jstate { font-size: 0.75rem; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
-.jstate.ok { color: #2f9e6e; border-color: currentColor; }
+.jstate.ok { color: var(--ok); border-color: currentColor; }
 .jstate.todo { color: var(--accent); border-color: currentColor; }
 .jstate.bad { color: var(--danger); border-color: currentColor; }
 .jform { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 10px; padding: 12px; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r); }
@@ -240,6 +248,7 @@ a.keychip:hover { color: var(--accent); text-decoration: underline; }
       <button class="btn sm" id="jiraReconnect" type="button" hidden>Reconnect</button>
       <button class="status jsum" id="jiraToday" type="button" hidden></button>
       <button class="status jsum" id="jiraWeek" type="button" hidden></button>
+      <button class="btn ghost sm theme-btn" id="themeBtn" type="button"></button>
     </div>
   </header>
 
@@ -1346,6 +1355,33 @@ setInterval(() => {
     if (!editing && (!a || !a.closest("#plist, #manualForm, #timer, #dayLog, #jiraPanel, #addProject, #jres"))) { renderProjects(); renderDay(); renderWeek(); }
   }
 }, 1000);
+
+/* ---------- theme: auto (follow the OS) -> light -> dark ---------- */
+const THEME_KEY = "project-hours-theme";
+const THEMES = { auto: "◐ Auto", light: "☀ Light", dark: "☾ Dark" };
+const configTheme = document.documentElement.dataset.themeConfig;  // set by server.py from config.json
+function storedTheme() { try { const t = localStorage.getItem(THEME_KEY); return t in THEMES ? t : "auto"; } catch (e) { return "auto"; } }
+let theme = configTheme in THEMES ? configTheme : storedTheme();
+function applyTheme(t) {
+  if (t === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+  const btn = $("themeBtn");
+  btn.textContent = THEMES[t];
+  btn.title = "Theme: " + t + (t === "auto" ? " (follows your system)" : "") + ". Click to change.";
+  btn.setAttribute("aria-label", btn.title);
+}
+$("themeBtn").addEventListener("click", async () => {
+  const order = Object.keys(THEMES);
+  const prev = theme;
+  theme = order[(order.indexOf(prev) + 1) % order.length];
+  applyTheme(theme);
+  if (configTheme) {  // under server.py: save it in config.json, so every window gets it on reload
+    try { await api("/api/config/theme", { method: "PUT", body: { theme } }); }
+    catch (e) { theme = prev; applyTheme(prev); toast("Couldn't save the theme in config.json: " + e.message); }
+  } else {
+    try { if (theme === "auto") localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+  }
+});
+applyTheme(theme);
 
 /* ---------- boot ---------- */
 async function startServer(health) {
